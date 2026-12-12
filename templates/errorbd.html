@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Error de Base de Datos - Mi Empresa{% endblock %}
+
+{% block content %}
+<div class="card border-danger shadow-sm">
+    <div class="card-header bg-danger text-white">
+        <h4 class="mb-0">Error de conexión o ejecución en la base de datos</h4>
+    </div>
+    <div class="card-body">
+        <p class="card-text">No fue posible completar la operación solicitada en PostgreSQL.</p>
+        {% if detalle %}
+            <div class="alert alert-secondary">
+                <strong>Detalle:</strong> {{ detalle }}
+            </div>
+        {% endif %}
+        <a href="{{ url_for('index') }}" class="btn btn-outline-danger">Volver al inicio</a>
+    </div>
+</div>
+{% endblock %}
+
