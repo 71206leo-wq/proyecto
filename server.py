@@ -147,5 +147,64 @@ def nuevo_producto():
     return render_template("producto_form.html", modo="nuevo", producto=None)
 
 
+@app.route("/productos/editar/<clave>", methods=["GET", "POST"])
+@login_required
+def editar_producto(clave):
+    try:
+        producto_actual = producto_dao.buscar(clave)
+    except Exception as e:
+        return render_template("errorbd.html", detalle=str(e)), 500
+
+    if not producto_actual:
+        flash(f"No existe ningún producto con la clave '{clave}'.", "danger")
+        return redirect(url_for("productos"))
+
+    if request.method == "POST":
+        descripcion = request.form.get("descripcion", "").strip()
+        unidad = request.form.get("unidad", "").strip()
+        precio_str = request.form.get("precio", "").strip()
+        existencia_str = request.form.get("existencia", "").strip()
+
+        error, precio, existencia = validar_datos_producto(
+            producto_actual["clave"], descripcion, unidad, precio_str, existencia_str
+        )
+        producto_editado = {
+            "clave": producto_actual["clave"],
+            "descripcion": descripcion,
+            "unidad": unidad,
+            "precio": precio if precio is not None else producto_actual["precio"],
+            "existencia": existencia if existencia is not None else producto_actual["existencia"],
+        }
+
+        if error:
+            flash(error, "danger")
+            return render_template("producto_form.html", modo="editar", producto=producto_editado)
+
+        try:
+            aviso = producto_dao.modificar(
+                producto_actual["clave"], descripcion, unidad, precio, existencia
+            )
+            categoria = "danger" if aviso.lower().startswith("error") else "success"
+            flash(aviso, categoria)
+            return redirect(url_for("productos"))
+        except Exception as e:
+            flash(f"Error al modificar el producto: {e}", "danger")
+            return render_template("producto_form.html", modo="editar", producto=producto_editado)
+
+    return render_template("producto_form.html", modo="editar", producto=producto_actual)
+
+
+@app.route("/productos/eliminar/<clave>", methods=["POST"])
+@login_required
+def eliminar_producto(clave):
+    try:
+        aviso = producto_dao.eliminar(clave)
+        categoria = "danger" if aviso.lower().startswith("error") else "success"
+        flash(aviso, categoria)
+    except Exception as e:
+        flash(f"Error al eliminar el producto: {e}", "danger")
+    return redirect(url_for("productos"))
+
+
 if __name__ == "__main__":
     app.run(debug=True)

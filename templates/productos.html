@@ -43,8 +43,35 @@
                     <td>{{ "$%.2f"|format(p.precio) }}</td>
                     <td>{{ p.existencia }}</td>
                     <td class="text-center">
-                        <button type="button" class="btn btn-warning btn-sm" disabled>Editar</button>
-                        <button type="button" class="btn btn-danger btn-sm" disabled>Eliminar</button>
+                        <a href="{{ url_for('editar_producto', clave=p.clave) }}"
+                           class="btn btn-warning btn-sm">Editar</a>
+                        <button type="button" class="btn btn-danger btn-sm"
+                                data-toggle="modal" data-target="#modalEliminar{{ loop.index }}">
+                            Eliminar
+                        </button>
+
+                        <div class="modal fade" id="modalEliminar{{ loop.index }}" tabindex="-1"
+                             role="dialog" aria-labelledby="tituloModal{{ loop.index }}" aria-hidden="true">
+                            <div class="modal-dialog" role="document">
+                                <div class="modal-content text-left">
+                                    <div class="modal-header bg-danger text-white">
+                                        <h5 class="modal-title" id="tituloModal{{ loop.index }}">Confirmar eliminación</h5>
+                                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Cerrar">
+                                            <span aria-hidden="true">&times;</span>
+                                        </button>
+                                    </div>
+                                    <div class="modal-body">
+                                        ¿Eliminar el producto <strong>{{ p.descripcion }}</strong> ({{ p.clave }})?
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+                                        <form method="POST" action="{{ url_for('eliminar_producto', clave=p.clave) }}">
+                                            <button type="submit" class="btn btn-danger">Eliminar</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </td>
                 </tr>
                 {% endfor %}
