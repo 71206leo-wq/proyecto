@@ -24,6 +24,31 @@ def login_required(f):
     return decorada
 
 
+def validar_datos_producto(clave, descripcion, unidad, precio_str, existencia_str):
+    if not clave or len(clave) > 6:
+        return "La clave es obligatoria y debe tener máximo 6 caracteres.", None, None
+    if not descripcion or len(descripcion) > 80:
+        return "La descripción es obligatoria y debe tener máximo 80 caracteres.", None, None
+    if not unidad or len(unidad) > 10:
+        return "La unidad es obligatoria y debe tener máximo 10 caracteres.", None, None
+
+    try:
+        precio = float(precio_str)
+        if precio < 0:
+            return "El precio no puede ser negativo.", None, None
+    except (ValueError, TypeError):
+        return "El precio debe ser un valor numérico válido.", None, None
+
+    try:
+        existencia = int(existencia_str)
+        if existencia < 0:
+            return "La existencia no puede ser negativa.", None, None
+    except (ValueError, TypeError):
+        return "La existencia debe ser un número entero válido.", None, None
+
+    return None, precio, existencia
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -81,6 +106,45 @@ def productos():
         return render_template("productos.html", productos=lista, clave_busqueda=clave_busqueda)
     except Exception as e:
         return render_template("errorbd.html", detalle=str(e)), 500
+
+
+@app.route("/productos/nuevo", methods=["GET", "POST"])
+@login_required
+def nuevo_producto():
+    if request.method == "POST":
+        clave = request.form.get("clave", "").strip()
+        descripcion = request.form.get("descripcion", "").strip()
+        unidad = request.form.get("unidad", "").strip()
+        precio_str = request.form.get("precio", "").strip()
+        existencia_str = request.form.get("existencia", "").strip()
+
+        error, precio, existencia = validar_datos_producto(
+            clave, descripcion, unidad, precio_str, existencia_str
+        )
+        producto_temp = {
+            "clave": clave,
+            "descripcion": descripcion,
+            "unidad": unidad,
+            "precio": precio if precio is not None else 0.0,
+            "existencia": existencia if existencia is not None else 0,
+        }
+
+        if error:
+            flash(error, "danger")
+            return render_template("producto_form.html", modo="nuevo", producto=producto_temp)
+
+        try:
+            aviso = producto_dao.insertar(clave, descripcion, unidad, precio, existencia)
+            categoria = "danger" if aviso.lower().startswith("error") else "success"
+            flash(aviso, categoria)
+            if categoria == "danger":
+                return render_template("producto_form.html", modo="nuevo", producto=producto_temp)
+            return redirect(url_for("productos"))
+        except Exception as e:
+            flash(f"No se pudo guardar el producto: {e}", "danger")
+            return render_template("producto_form.html", modo="nuevo", producto=producto_temp)
+
+    return render_template("producto_form.html", modo="nuevo", producto=None)
 
 
 if __name__ == "__main__":
