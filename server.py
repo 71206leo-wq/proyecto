@@ -1,4 +1,5 @@
 import os
+import logging
 from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from dotenv import load_dotenv
@@ -6,9 +7,12 @@ from modelo.dao.usuario_dao import UsuarioDAO
 from modelo.dao.producto_dao import ProductoDAO
 
 load_dotenv()
+logging.basicConfig(level=logging.ERROR, format="%(asctime)s [%(levelname)s] %(message)s")
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "clave_respaldo_desarrollo")
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 usuario_dao = UsuarioDAO()
 producto_dao = ProductoDAO()
@@ -66,14 +70,19 @@ def contactos():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    if "nickname" in session:
+        return redirect(url_for("productos"))
+
     if request.method == "POST":
         nickname = request.form.get("nickname", "").strip()
         password = request.form.get("password", "").strip()
 
         try:
+            # Nota de alcance académico: la contraseña se valida sin cifrar contra mantenimiento.usuario
             usuario = usuario_dao.validar(nickname, password)
-        except Exception as e:
-            return render_template("errorbd.html", detalle=str(e)), 500
+        except Exception:
+            logging.exception("Error de base de datos durante el inicio de sesión")
+            return render_template("errorbd.html", detalle="Error interno de conexión con el servidor."), 500
 
         if usuario:
             session["nickname"] = usuario["nickname"]
@@ -104,8 +113,9 @@ def productos():
         else:
             lista = producto_dao.consultar()
         return render_template("productos.html", productos=lista, clave_busqueda=clave_busqueda)
-    except Exception as e:
-        return render_template("errorbd.html", detalle=str(e)), 500
+    except Exception:
+        logging.exception("Error de base de datos al consultar productos")
+        return render_template("errorbd.html", detalle="No fue posible obtener el listado de productos."), 500
 
 
 @app.route("/productos/nuevo", methods=["GET", "POST"])
@@ -140,8 +150,9 @@ def nuevo_producto():
             if categoria == "danger":
                 return render_template("producto_form.html", modo="nuevo", producto=producto_temp)
             return redirect(url_for("productos"))
-        except Exception as e:
-            flash(f"No se pudo guardar el producto: {e}", "danger")
+        except Exception:
+            logging.exception("Error al insertar producto")
+            flash("Ocurrió un error interno al guardar el producto.", "danger")
             return render_template("producto_form.html", modo="nuevo", producto=producto_temp)
 
     return render_template("producto_form.html", modo="nuevo", producto=None)
@@ -152,8 +163,9 @@ def nuevo_producto():
 def editar_producto(clave):
     try:
         producto_actual = producto_dao.buscar(clave)
-    except Exception as e:
-        return render_template("errorbd.html", detalle=str(e)), 500
+    except Exception:
+        logging.exception("Error al buscar producto para edición")
+        return render_template("errorbd.html", detalle="No fue posible cargar el producto solicitado."), 500
 
     if not producto_actual:
         flash(f"No existe ningún producto con la clave '{clave}'.", "danger")
@@ -187,8 +199,9 @@ def editar_producto(clave):
             categoria = "danger" if aviso.lower().startswith("error") else "success"
             flash(aviso, categoria)
             return redirect(url_for("productos"))
-        except Exception as e:
-            flash(f"Error al modificar el producto: {e}", "danger")
+        except Exception:
+            logging.exception("Error al modificar producto")
+            flash("Ocurrió un error interno al actualizar el producto.", "danger")
             return render_template("producto_form.html", modo="editar", producto=producto_editado)
 
     return render_template("producto_form.html", modo="editar", producto=producto_actual)
@@ -201,10 +214,12 @@ def eliminar_producto(clave):
         aviso = producto_dao.eliminar(clave)
         categoria = "danger" if aviso.lower().startswith("error") else "success"
         flash(aviso, categoria)
-    except Exception as e:
-        flash(f"Error al eliminar el producto: {e}", "danger")
+    except Exception:
+        logging.exception("Error al eliminar producto")
+        flash("Ocurrió un error interno al eliminar el producto.", "danger")
     return redirect(url_for("productos"))
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    debug_activo = os.getenv("FLASK_DEBUG", "False").lower() == "true"
+    app.run(debug=debug_activo)
